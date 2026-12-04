@@ -1,3 +1,6 @@
+/* ========================================================================= */
+/* Apple Executive Analytics Theme — Design Tokens & Animation Curves        */
+/* ========================================================================= */
 :root {
     --apple-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --apple-spring: cubic-bezier(0.25, 1.1, 0.4, 1);
@@ -7,6 +10,7 @@
     box-sizing: border-box;
 }
 
+/* Global SF Pro system typography and light #f5f5f7 canvas */
 body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -15,7 +19,9 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* Sticky Apple-style translucent navbar */
+/* ========================================================================= */
+/* Sticky Translucent Navigation Bar                                         */
+/* ========================================================================= */
 .navbar {
     position: sticky;
     top: 0;
@@ -58,6 +64,7 @@ body {
     color: #6e6e73;
 }
 
+/* Navigation pill switcher */
 .nav-tabs {
     display: flex;
     gap: 6px;
@@ -94,6 +101,9 @@ body {
     border-radius: 999px;
 }
 
+/* ========================================================================= */
+/* View Containers & Page Header                                             */
+/* ========================================================================= */
 .view-section {
     display: none;
 }
@@ -110,6 +120,14 @@ body {
 
 .page-head {
     margin-bottom: 20px;
+}
+
+.page-head-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
 }
 
 .page-title-row {
@@ -132,10 +150,25 @@ body {
     color: #6e6e73;
 }
 
-.error-banner {
-    background: #fee2e2;
-    color: #991b1b;
-    border: 1px solid #fca5a5;
+/* CSV export button */
+.export-btn {
+    background: #1d1d1f;
+    color: #ffffff;
+    border: none;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s var(--apple-ease);
+}
+
+.export-btn:hover {
+    background: #0071e3;
+}
+
+/* Status notification banners (API error & empty dataset states) */
+.status-banner {
     padding: 12px 16px;
     border-radius: 12px;
     font-size: 13px;
@@ -143,7 +176,21 @@ body {
     margin-bottom: 16px;
 }
 
-/* Segmented radio controls */
+.error-banner {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.empty-banner {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+
+/* ========================================================================= */
+/* Segmented Radio Controls with Animated Sliding Thumb                      */
+/* ========================================================================= */
 .filters {
     display: flex;
     align-items: center;
@@ -203,7 +250,9 @@ body {
     font-weight: 600;
 }
 
-/* Checkbox control bar */
+/* ========================================================================= */
+/* Checkbox Series & Conditional Chart Control Bar                           */
+/* ========================================================================= */
 .checkbox-bar {
     background: #ffffff;
     border: 1px solid rgba(0, 0, 0, 0.06);
@@ -241,7 +290,16 @@ body {
     cursor: pointer;
 }
 
-/* KPI Cards */
+.loading-pill {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0071e3;
+}
+
+/* ========================================================================= */
+/* Executive KPI Cards                                                       */
+/* ========================================================================= */
 .kpi-row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -282,11 +340,21 @@ body {
     color: #86868b;
 }
 
-/* 2x2 Chart Grid */
+/* ========================================================================= */
+/* Responsive Chart Grids & Cards                                            */
+/* ========================================================================= */
 .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
     gap: 20px;
+}
+
+.extended-grid {
+    margin-top: 20px;
+}
+
+.full-span-card {
+    grid-column: 1 / -1;
 }
 
 .card {
@@ -335,7 +403,9 @@ body {
     transition: opacity 0.25s var(--apple-ease);
 }
 
-/* Database Tables & Source Code Views */
+/* ========================================================================= */
+/* Database Tables & Source Code Inspector Views                             */
+/* ========================================================================= */
 .table-card, .source-card {
     background: #ffffff;
     border-radius: 16px;

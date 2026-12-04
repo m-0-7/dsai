@@ -1,38 +1,67 @@
-// Global chart state objects so charts update smoothly without destroying roots
+// Persistent chart state references for smooth in-place data updates
 let barChartState = null;
 let lineChartState = null;
 let donutChartState = null;
 let stackedChartState = null;
+let empChartState = null;
+let marginChartState = null;
+let halfYearChartState = null;
 
-// Apple-inspired dynamic color palette cycled automatically for any number of products
-const APPLE_PALETTE = [
-    0x0071e3, // Apple Blue
-    0x34c759, // Apple Green
-    0xff9500, // Apple Orange
-    0xaf52de, // Apple Purple
-    0xff2d55, // Apple Pink
-    0x5ac8fa  // Apple Teal
-];
+// Deterministic color mapping tied strictly to product and hub names
+const PRODUCT_COLORS = {
+    iPhone: 0x0071e3,  // Apple Blue
+    MacBook: 0x34c759, // Apple Green
+    iPad: 0xff9500     // Apple Orange
+};
 
+const HUB_COLORS = {
+    Cupertino: 0x0071e3, // Apple Blue
+    London: 0x34c759,    // Apple Green
+    Tokyo: 0xff9500,     // Apple Orange
+    Dubai: 0xaf52de      // Apple Purple
+};
+
+const FALLBACK_PALETTE = [0x0071e3, 0x34c759, 0xff9500, 0xaf52de, 0xff2d55, 0x5ac8fa];
 const kpiCurrentValues = { revenue: 0, profit: 0, margin: 0, units: 0 };
 
-/** Read currently selected radio value for a given radio group name */
+/** Resolve consistent hex color for a given product name */
+function getProductColor(productName, index = 0) {
+    return PRODUCT_COLORS[productName] ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length];
+}
+
+/** Resolve consistent hex color for a given regional hub */
+function getHubColor(hubName, index = 0) {
+    return HUB_COLORS[hubName] ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length];
+}
+
+/** Read currently checked radio button value for a radio group */
 function getRadioValue(name) {
     const checked = document.querySelector(`input[name="${name}"]:checked`);
     return checked ? checked.value : "ALL";
 }
 
-/** Display or clear API error notifications cleanly */
-function setErrorState(message) {
-    const banner = document.getElementById("errorBanner");
-    if (!banner) return;
-    if (message) {
-        banner.textContent = message;
-        banner.hidden = false;
-    } else {
-        banner.textContent = "";
-        banner.hidden = true;
+/** Show or hide API error and empty-dataset banners */
+function setStatusBanners({ errorMessage = null, isEmpty = false }) {
+    const errorBanner = document.getElementById("errorBanner");
+    const emptyBanner = document.getElementById("emptyBanner");
+
+    if (errorBanner) {
+        errorBanner.textContent = errorMessage || "";
+        errorBanner.hidden = !errorMessage;
     }
+    if (emptyBanner) {
+        emptyBanner.hidden = !isEmpty || Boolean(errorMessage);
+    }
+}
+
+/** Show or hide subtle loading indicator during API fetches */
+function setLoadingState(isLoading) {
+    const pill = document.getElementById("loadingPill");
+    if (pill) pill.hidden = !isLoading;
+
+    document.querySelectorAll(".chart-box").forEach(box => {
+        box.style.opacity = isLoading ? "0.4" : "1";
+    });
 }
 
 /** Smooth easeOutQuart numeric tweening for executive KPI cards */
@@ -75,7 +104,7 @@ function updateKPIs(data) {
     animateValue("kpiUnits", "units", totalUnits, v => `${Math.round(v).toLocaleString()}`);
 }
 
-/** Helper to attach clean axis titles to XYChart X and Y axes */
+/** Attach clean X and Y axis titles to an XYChart */
 function addAxisTitles(root, xAxis, yAxis, xTitleText, yTitleText) {
     const xLabel = am5.Label.new(root, {
         text: xTitleText,
@@ -103,10 +132,23 @@ function addAxisTitles(root, xAxis, yAxis, xTitleText, yTitleText) {
     return { xLabel, yLabel };
 }
 
-/** CHART 1: Aggregated Grouped Column Chart (dynamically drills into Products when a single Hub is chosen) */
+/** Configure compact currency abbreviation ($1.2M, $450K) on a root's number formatter */
+function applyCurrencyAbbreviation(root) {
+    root.numberFormatter.set("numberFormat", "#.0a");
+    root.numberFormatter.set("bigNumberPrefixes", [
+        { number: 1e3, suffix: "K" },
+        { number: 1e6, suffix: "M" },
+        { number: 1e9, suffix: "B" }
+    ]);
+}
+
+/** ======================================================================== */
+/** CHART 1: Sorted Grouped Column Chart (Abbreviated USD Axis)              */
+/** ======================================================================== */
 function initBarChart() {
     const root = am5.Root.new("barChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
+    applyCurrencyAbbreviation(root);
 
     const chart = root.container.children.push(
         am5xy.XYChart.new(root, {
@@ -131,7 +173,11 @@ function initBarChart() {
         am5xy.CategoryAxis.new(root, { categoryField: "label", renderer: xRenderer })
     );
     const yAxis = chart.yAxes.push(
-        am5xy.ValueAxis.new(root, { renderer: yRenderer, min: 0 })
+        am5xy.ValueAxis.new(root, {
+            renderer: yRenderer,
+            min: 0,
+            numberFormat: "$#.0a"
+        })
     );
     const axisLabels = addAxisTitles(root, xAxis, yAxis, "Regional Retail Hub", "Amount (USD)");
 
@@ -142,8 +188,8 @@ function initBarChart() {
             yAxis,
             valueYField: "revenue",
             categoryXField: "label",
-            fill: am5.color(APPLE_PALETTE[0]),
-            stroke: am5.color(APPLE_PALETTE[0]),
+            fill: am5.color(0x0071e3),
+            stroke: am5.color(0x0071e3),
             interpolationDuration: 450,
             interpolationEasing: am5.ease.out(am5.ease.cubic),
             tooltip: am5.Tooltip.new(root, {
@@ -160,8 +206,8 @@ function initBarChart() {
             yAxis,
             valueYField: "net_profit",
             categoryXField: "label",
-            fill: am5.color(APPLE_PALETTE[1]),
-            stroke: am5.color(APPLE_PALETTE[1]),
+            fill: am5.color(0x34c759),
+            stroke: am5.color(0x34c759),
             interpolationDuration: 450,
             interpolationEasing: am5.ease.out(am5.ease.cubic),
             tooltip: am5.Tooltip.new(root, {
@@ -188,7 +234,7 @@ function updateBarChart(data) {
     const titleEl = document.getElementById("barChartTitle");
     if (titleEl) {
         titleEl.textContent = groupByProduct
-            ? `Gross Revenue vs. Net Profit in ${selectedBranch} (by Product Line)`
+            ? `Gross Revenue vs. Net Profit in ${selectedBranch} (by Product)`
             : "Gross Revenue vs. Net Profit by Regional Hub";
     }
     barChartState.axisLabels.xLabel.set(
@@ -206,7 +252,8 @@ function updateBarChart(data) {
         grouped[key].net_profit += item.net_profit;
     });
 
-    const chartData = Object.values(grouped);
+    // Sort bars descending by Gross Revenue
+    const chartData = Object.values(grouped).sort((a, b) => b.revenue - a.revenue);
     barChartState.xAxis.data.setAll(chartData);
     barChartState.revSeries.data.setAll(chartData);
     barChartState.profSeries.data.setAll(chartData);
@@ -217,7 +264,6 @@ function updateBarChart(data) {
     }
 }
 
-/** Toggle Revenue / Profit series visibility from top checkboxes */
 function toggleBarSeries() {
     if (!barChartState) return;
     const showRev = document.getElementById("chkRevenue").checked;
@@ -226,10 +272,13 @@ function toggleBarSeries() {
     showProf ? barChartState.profSeries.show() : barChartState.profSeries.hide();
 }
 
-/** CHART 2: Monthly Net Profit Line Chart (Sorted by numeric month_num from SQLite) */
+/** ======================================================================== */
+/** CHART 2: Multi-Line Net Profit Trajectory (One Line per Hub)             */
+/** ======================================================================== */
 function initLineChart() {
     const root = am5.Root.new("lineChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
+    applyCurrencyAbbreviation(root);
 
     const chart = root.container.children.push(
         am5xy.XYChart.new(root, {
@@ -253,66 +302,92 @@ function initLineChart() {
         am5xy.CategoryAxis.new(root, { categoryField: "month_name", renderer: xRenderer })
     );
     const yAxis = chart.yAxes.push(
-        am5xy.ValueAxis.new(root, { renderer: yRenderer })
+        am5xy.ValueAxis.new(root, {
+            renderer: yRenderer,
+            numberFormat: "$#.0a"
+        })
     );
     addAxisTitles(root, xAxis, yAxis, "Reporting Month (FY 2026)", "Net Profit (USD)");
 
-    const series = chart.series.push(
-        am5xy.LineSeries.new(root, {
-            name: "Net Profit",
-            xAxis,
-            yAxis,
-            valueYField: "net_profit",
-            categoryXField: "month_name",
-            stroke: am5.color(APPLE_PALETTE[0]),
-            fill: am5.color(APPLE_PALETTE[0]),
-            interpolationDuration: 450,
-            interpolationEasing: am5.ease.out(am5.ease.cubic),
-            tooltip: am5.Tooltip.new(root, {
-                labelText: "{categoryX} Net Profit: ${valueY.formatNumber('#,###')}"
-            })
-        })
-    );
+    const legend = chart.children.push(am5.Legend.new(root, { centerX: am5.p50, x: am5.p50 }));
+    legend.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f) });
 
-    series.strokes.template.setAll({ strokeWidth: 3 });
-    series.bullets.push(() =>
-        am5.Bullet.new(root, {
-            sprite: am5.Circle.new(root, {
-                radius: 5,
-                fill: am5.color(APPLE_PALETTE[0]),
-                stroke: am5.color(0xffffff),
-                strokeWidth: 2
-            })
-        })
-    );
-
-    return { root, xAxis, series };
+    return { root, chart, xAxis, yAxis, legend, seriesMap: {} };
 }
 
 function updateLineChart(data) {
     const isFirstLoad = !lineChartState;
     if (isFirstLoad) lineChartState = initLineChart();
 
+    const { root, chart, xAxis, yAxis, legend, seriesMap } = lineChartState;
+    const hubs = [...new Set(data.map(d => d.branch))];
+
+    // Ensure a dedicated LineSeries exists for each hub
+    hubs.forEach((hubName, idx) => {
+        if (!seriesMap[hubName]) {
+            const hex = getHubColor(hubName, idx);
+            const series = chart.series.push(
+                am5xy.LineSeries.new(root, {
+                    name: hubName,
+                    xAxis,
+                    yAxis,
+                    valueYField: hubName,
+                    categoryXField: "month_name",
+                    stroke: am5.color(hex),
+                    fill: am5.color(hex),
+                    interpolationDuration: 450,
+                    interpolationEasing: am5.ease.out(am5.ease.cubic),
+                    tooltip: am5.Tooltip.new(root, {
+                        labelText: "{name} ({categoryX}): ${valueY.formatNumber('#,###')}"
+                    })
+                })
+            );
+            series.strokes.template.setAll({ strokeWidth: 2.6 });
+            series.bullets.push(() =>
+                am5.Bullet.new(root, {
+                    sprite: am5.Circle.new(root, {
+                        radius: 4.5,
+                        fill: am5.color(hex),
+                        stroke: am5.color(0xffffff),
+                        strokeWidth: 1.5
+                    })
+                })
+            );
+            seriesMap[hubName] = series;
+            legend.data.setAll(chart.series.values);
+        }
+    });
+
+    // Pivot monthly records into { month_num, month_name, Cupertino, London, Tokyo, Dubai }
     const byMonth = {};
     data.forEach(item => {
         if (!byMonth[item.month_num]) {
             byMonth[item.month_num] = {
                 month_num: item.month_num,
-                month_name: item.month_name,
-                net_profit: 0
+                month_name: item.month_name
             };
         }
-        byMonth[item.month_num].net_profit += item.net_profit;
+        byMonth[item.month_num][item.branch] =
+            (byMonth[item.month_num][item.branch] || 0) + item.net_profit;
     });
 
     const lineData = Object.values(byMonth).sort((a, b) => a.month_num - b.month_num);
-    lineChartState.xAxis.data.setAll(lineData);
-    lineChartState.series.data.setAll(lineData);
+    xAxis.data.setAll(lineData);
 
-    if (isFirstLoad) lineChartState.series.appear(500);
+    Object.entries(seriesMap).forEach(([hubName, series]) => {
+        if (hubs.includes(hubName)) {
+            series.data.setAll(lineData);
+            series.show();
+            if (isFirstLoad) series.appear(500);
+        } else {
+            series.hide();
+        }
+    });
 }
 
-/** CHART 3: Always-Visible Donut Chart (Data-driven product slices & dynamic Apple color palette) */
+/** ======================================================================== */
+/** CHART 3: Always-Visible Product Share Donut Chart (Consistent Colors)    */
+/** ======================================================================== */
 function initDonutChart() {
     const root = am5.Root.new("donutChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -328,20 +403,16 @@ function initDonutChart() {
         am5percent.PieSeries.new(root, {
             valueField: "revenue",
             categoryField: "product",
+            fillField: "sliceColor",
             alignLabels: false
         })
-    );
-
-    // Dynamic palette generated from APPLE_PALETTE for any number of products
-    series.get("colors").set(
-        "colors",
-        APPLE_PALETTE.map(hex => am5.color(hex))
     );
 
     series.slices.template.setAll({
         cornerRadius: 6,
         stroke: am5.color(0xffffff),
         strokeWidth: 2,
+        templateField: "sliceSettings",
         tooltipText: "{category}: ${value.formatNumber('#,###')} ({valuePercentTotal.formatNumber('0.0')}%)"
     });
 
@@ -353,7 +424,6 @@ function initDonutChart() {
 
     const legend = chart.children.push(am5.Legend.new(root, { centerX: am5.p50, x: am5.p50 }));
     legend.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f) });
-    legend.data.setAll(series.dataItems);
 
     return { root, series, legend };
 }
@@ -370,14 +440,23 @@ function updateDonutChart(allProductData) {
         byProduct[item.product].revenue += item.revenue;
     });
 
-    const donutData = Object.values(byProduct);
+    const donutData = Object.values(byProduct).map((row, idx) => {
+        const color = am5.color(getProductColor(row.product, idx));
+        return {
+            ...row,
+            sliceSettings: { fill: color, stroke: am5.color(0xffffff) }
+        };
+    });
+
     donutChartState.series.data.setAll(donutData);
     donutChartState.legend.data.setAll(donutChartState.series.dataItems);
 
     if (isFirstLoad) donutChartState.series.appear(500, 80);
 }
 
-/** CHART 4: Stacked Column Chart (Series generated dynamically from products in data) */
+/** ======================================================================== */
+/** CHART 4: Stacked Column Chart (Consistent Product Colors)                */
+/** ======================================================================== */
 function initStackedChart() {
     const root = am5.Root.new("stackedChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -417,14 +496,11 @@ function updateStackedChart(data) {
     if (isFirstLoad) stackedChartState = initStackedChart();
 
     const { root, chart, xAxis, yAxis, legend, seriesMap } = stackedChartState;
-
-    // Discover unique product names dynamically from incoming API records
     const products = [...new Set(data.map(item => item.product))];
 
-    // Create series dynamically for any product not yet registered
-    products.forEach(productName => {
+    products.forEach((productName, idx) => {
         if (!seriesMap[productName]) {
-            const colorHex = APPLE_PALETTE[Object.keys(seriesMap).length % APPLE_PALETTE.length];
+            const colorHex = getProductColor(productName, idx);
             const series = chart.series.push(
                 am5xy.ColumnSeries.new(root, {
                     name: productName,
@@ -448,7 +524,6 @@ function updateStackedChart(data) {
         }
     });
 
-    // Build rows with 0 defaults for all known products so stacked bars animate cleanly
     const byBranch = {};
     data.forEach(item => {
         if (!byBranch[item.branch]) {
@@ -465,20 +540,297 @@ function updateStackedChart(data) {
 
     Object.entries(seriesMap).forEach(([productName, series]) => {
         series.data.setAll(stackedData);
-        if (products.includes(productName)) {
-            series.show();
-        } else {
-            series.hide();
-        }
+        products.includes(productName) ? series.show() : series.hide();
         if (isFirstLoad) series.appear(500);
     });
 }
 
-/** Show or hide Chart 4 based on checkbox state */
 function toggleUnitMixCard() {
     const card = document.getElementById("unitMixCard");
     const checked = document.getElementById("chkUnitChart").checked;
     if (card) card.style.display = checked ? "block" : "none";
+}
+
+/** ======================================================================== */
+/** CHART 5: Revenue per Employee by Hub (Uses branches.employees)           */
+/** ======================================================================== */
+function initEmployeeChart() {
+    const root = am5.Root.new("empChartDiv");
+    root.setThemes([am5themes_Animated.new(root)]);
+    applyCurrencyAbbreviation(root);
+
+    const chart = root.container.children.push(
+        am5xy.XYChart.new(root, { paddingLeft: 12, paddingRight: 16, layout: root.verticalLayout })
+    );
+
+    const xRenderer = am5xy.AxisRendererX.new(root, { minGridDistance: 20 });
+    xRenderer.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f), fontWeight: "500" });
+    xRenderer.grid.template.setAll({ strokeOpacity: 0.06 });
+
+    const yRenderer = am5xy.AxisRendererY.new(root, {});
+    yRenderer.labels.template.setAll({ fontSize: 11, fill: am5.color(0x6e6e73) });
+    yRenderer.grid.template.setAll({ strokeOpacity: 0.08 });
+
+    const xAxis = chart.xAxes.push(
+        am5xy.CategoryAxis.new(root, { categoryField: "branch", renderer: xRenderer })
+    );
+    const yAxis = chart.yAxes.push(
+        am5xy.ValueAxis.new(root, { renderer: yRenderer, min: 0, numberFormat: "$#.0a" })
+    );
+    addAxisTitles(root, xAxis, yAxis, "Regional Retail Hub", "Revenue / Employee (USD)");
+
+    const series = chart.series.push(
+        am5xy.ColumnSeries.new(root, {
+            name: "Revenue per Employee",
+            xAxis,
+            yAxis,
+            valueYField: "rev_per_emp",
+            categoryXField: "branch",
+            fill: am5.color(0xaf52de),
+            stroke: am5.color(0xaf52de),
+            interpolationDuration: 450,
+            interpolationEasing: am5.ease.out(am5.ease.cubic),
+            tooltip: am5.Tooltip.new(root, {
+                labelText: "{categoryX} ({employees} staff): ${valueY.formatNumber('#,###')} / employee"
+            })
+        })
+    );
+    series.columns.template.setAll({ cornerRadiusTL: 6, cornerRadiusTR: 6, strokeOpacity: 0, width: am5.percent(55) });
+
+    return { root, xAxis, series };
+}
+
+function updateEmployeeChart(data) {
+    const isFirstLoad = !empChartState;
+    if (isFirstLoad) empChartState = initEmployeeChart();
+
+    const byHub = {};
+    data.forEach(item => {
+        if (!byHub[item.branch]) {
+            byHub[item.branch] = { branch: item.branch, revenue: 0, employees: item.employees };
+        }
+        byHub[item.branch].revenue += item.revenue;
+    });
+
+    const empData = Object.values(byHub)
+        .map(row => ({
+            ...row,
+            rev_per_emp: row.employees > 0 ? Math.round(row.revenue / row.employees) : 0
+        }))
+        .sort((a, b) => b.rev_per_emp - a.rev_per_emp);
+
+    empChartState.xAxis.data.setAll(empData);
+    empChartState.series.data.setAll(empData);
+    if (isFirstLoad) empChartState.series.appear(500);
+}
+
+/** ======================================================================== */
+/** CHART 6: Profit Margin by Product (Uses unit_price & unit_cost)          */
+/** ======================================================================== */
+function initMarginChart() {
+    const root = am5.Root.new("marginChartDiv");
+    root.setThemes([am5themes_Animated.new(root)]);
+
+    const chart = root.container.children.push(
+        am5xy.XYChart.new(root, { paddingLeft: 12, paddingRight: 16, layout: root.verticalLayout })
+    );
+
+    const xRenderer = am5xy.AxisRendererX.new(root, { minGridDistance: 20 });
+    xRenderer.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f), fontWeight: "500" });
+    xRenderer.grid.template.setAll({ strokeOpacity: 0.06 });
+
+    const yRenderer = am5xy.AxisRendererY.new(root, {});
+    yRenderer.labels.template.setAll({ fontSize: 11, fill: am5.color(0x6e6e73) });
+    yRenderer.grid.template.setAll({ strokeOpacity: 0.08 });
+
+    const xAxis = chart.xAxes.push(
+        am5xy.CategoryAxis.new(root, { categoryField: "product", renderer: xRenderer })
+    );
+    const yAxis = chart.yAxes.push(
+        am5xy.ValueAxis.new(root, { renderer: yRenderer, min: 0, max: 50, numberFormat: "#.0'%'" })
+    );
+    addAxisTitles(root, xAxis, yAxis, "Hardware Product Line", "Profit Margin (%)");
+
+    const catalogSeries = chart.series.push(
+        am5xy.ColumnSeries.new(root, {
+            name: "Catalog Margin (MSRP vs Cost)",
+            xAxis,
+            yAxis,
+            valueYField: "catalog_margin",
+            categoryXField: "product",
+            fill: am5.color(0x8e8e93),
+            stroke: am5.color(0x8e8e93),
+            interpolationDuration: 450,
+            interpolationEasing: am5.ease.out(am5.ease.cubic),
+            tooltip: am5.Tooltip.new(root, {
+                labelText: "{categoryX} Catalog Margin: {valueY.formatNumber('0.0')}% (MSRP ${unit_price} / Cost ${unit_cost})"
+            })
+        })
+    );
+    catalogSeries.columns.template.setAll({ cornerRadiusTL: 6, cornerRadiusTR: 6, strokeOpacity: 0 });
+
+    const realizedSeries = chart.series.push(
+        am5xy.ColumnSeries.new(root, {
+            name: "Realized Net Margin",
+            xAxis,
+            yAxis,
+            valueYField: "realized_margin",
+            categoryXField: "product",
+            fill: am5.color(0x34c759),
+            stroke: am5.color(0x34c759),
+            interpolationDuration: 450,
+            interpolationEasing: am5.ease.out(am5.ease.cubic),
+            tooltip: am5.Tooltip.new(root, {
+                labelText: "{categoryX} Realized Margin: {valueY.formatNumber('0.0')}%"
+            })
+        })
+    );
+    realizedSeries.columns.template.setAll({ cornerRadiusTL: 6, cornerRadiusTR: 6, strokeOpacity: 0 });
+
+    const legend = chart.children.push(am5.Legend.new(root, { centerX: am5.p50, x: am5.p50 }));
+    legend.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f) });
+    legend.data.setAll(chart.series.values);
+
+    return { root, xAxis, catalogSeries, realizedSeries };
+}
+
+function updateMarginChart(data) {
+    const isFirstLoad = !marginChartState;
+    if (isFirstLoad) marginChartState = initMarginChart();
+
+    const byProd = {};
+    data.forEach(item => {
+        if (!byProd[item.product]) {
+            byProd[item.product] = {
+                product: item.product,
+                unit_price: item.unit_price,
+                unit_cost: item.unit_cost,
+                revenue: 0,
+                net_profit: 0
+            };
+        }
+        byProd[item.product].revenue += item.revenue;
+        byProd[item.product].net_profit += item.net_profit;
+    });
+
+    const marginData = Object.values(byProd).map(p => ({
+        ...p,
+        catalog_margin: p.unit_price > 0 ? ((p.unit_price - p.unit_cost) / p.unit_price) * 100 : 0,
+        realized_margin: p.revenue > 0 ? (p.net_profit / p.revenue) * 100 : 0
+    }));
+
+    marginChartState.xAxis.data.setAll(marginData);
+    marginChartState.catalogSeries.data.setAll(marginData);
+    marginChartState.realizedSeries.data.setAll(marginData);
+
+    if (isFirstLoad) {
+        marginChartState.catalogSeries.appear(500);
+        marginChartState.realizedSeries.appear(500);
+    }
+}
+
+/** ======================================================================== */
+/** CHART 7: H1 vs. H2 Semi-Annual Comparison (Clustered Column Chart)       */
+/** ======================================================================== */
+function initHalfYearChart() {
+    const root = am5.Root.new("halfYearChartDiv");
+    root.setThemes([am5themes_Animated.new(root)]);
+    applyCurrencyAbbreviation(root);
+
+    const chart = root.container.children.push(
+        am5xy.XYChart.new(root, { paddingLeft: 12, paddingRight: 16, layout: root.verticalLayout })
+    );
+
+    const xRenderer = am5xy.AxisRendererX.new(root, { minGridDistance: 20 });
+    xRenderer.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f), fontWeight: "500" });
+    xRenderer.grid.template.setAll({ strokeOpacity: 0.06 });
+
+    const yRenderer = am5xy.AxisRendererY.new(root, {});
+    yRenderer.labels.template.setAll({ fontSize: 11, fill: am5.color(0x6e6e73) });
+    yRenderer.grid.template.setAll({ strokeOpacity: 0.08 });
+
+    const xAxis = chart.xAxes.push(
+        am5xy.CategoryAxis.new(root, { categoryField: "branch", renderer: xRenderer })
+    );
+    const yAxis = chart.yAxes.push(
+        am5xy.ValueAxis.new(root, { renderer: yRenderer, min: 0, numberFormat: "$#.0a" })
+    );
+    addAxisTitles(root, xAxis, yAxis, "Regional Retail Hub", "Gross Revenue (USD)");
+
+    const h1Series = chart.series.push(
+        am5xy.ColumnSeries.new(root, {
+            name: "H1 Revenue (Jan–Jun)",
+            xAxis,
+            yAxis,
+            valueYField: "h1_revenue",
+            categoryXField: "branch",
+            fill: am5.color(0x5ac8fa),
+            stroke: am5.color(0x5ac8fa),
+            interpolationDuration: 450,
+            interpolationEasing: am5.ease.out(am5.ease.cubic),
+            tooltip: am5.Tooltip.new(root, {
+                labelText: "{categoryX} — {name}: ${valueY.formatNumber('#,###')}"
+            })
+        })
+    );
+    h1Series.columns.template.setAll({ cornerRadiusTL: 6, cornerRadiusTR: 6, strokeOpacity: 0 });
+
+    const h2Series = chart.series.push(
+        am5xy.ColumnSeries.new(root, {
+            name: "H2 Revenue (Jul–Dec)",
+            xAxis,
+            yAxis,
+            valueYField: "h2_revenue",
+            categoryXField: "branch",
+            fill: am5.color(0x0071e3),
+            stroke: am5.color(0x0071e3),
+            interpolationDuration: 450,
+            interpolationEasing: am5.ease.out(am5.ease.cubic),
+            tooltip: am5.Tooltip.new(root, {
+                labelText: "{categoryX} — {name}: ${valueY.formatNumber('#,###')}"
+            })
+        })
+    );
+    h2Series.columns.template.setAll({ cornerRadiusTL: 6, cornerRadiusTR: 6, strokeOpacity: 0 });
+
+    const legend = chart.children.push(am5.Legend.new(root, { centerX: am5.p50, x: am5.p50 }));
+    legend.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f) });
+    legend.data.setAll(chart.series.values);
+
+    return { root, xAxis, h1Series, h2Series };
+}
+
+function updateHalfYearChart(fullYearData) {
+    const isFirstLoad = !halfYearChartState;
+    if (isFirstLoad) halfYearChartState = initHalfYearChart();
+
+    const byHub = {};
+    fullYearData.forEach(item => {
+        if (!byHub[item.branch]) {
+            byHub[item.branch] = { branch: item.branch, h1_revenue: 0, h2_revenue: 0 };
+        }
+        if (item.month_num <= 6) {
+            byHub[item.branch].h1_revenue += item.revenue;
+        } else {
+            byHub[item.branch].h2_revenue += item.revenue;
+        }
+    });
+
+    const halfData = Object.values(byHub).sort((a, b) => b.h2_revenue - a.h2_revenue);
+    halfYearChartState.xAxis.data.setAll(halfData);
+    halfYearChartState.h1Series.data.setAll(halfData);
+    halfYearChartState.h2Series.data.setAll(halfData);
+
+    if (isFirstLoad) {
+        halfYearChartState.h1Series.appear(500);
+        halfYearChartState.h2Series.appear(500);
+    }
+}
+
+function toggleExtendedSection() {
+    const section = document.getElementById("extendedBenchmarksGrid");
+    const checked = document.getElementById("chkExtendedCharts").checked;
+    if (section) section.style.display = checked ? "grid" : "none";
 }
 
 /** Slide the active pill indicator inside each segmented radio group */
@@ -500,13 +852,19 @@ function updateSegmentedGliders() {
     });
 }
 
-/** Fetch filtered data and refresh all KPIs and charts with graceful error handling */
+/** Trigger browser download of filtered CSV slice */
+function exportFilteredCSV() {
+    const branch = encodeURIComponent(getRadioValue("branch"));
+    const product = encodeURIComponent(getRadioValue("product"));
+    const period = encodeURIComponent(getRadioValue("period"));
+    window.location.href = `/api/export-csv?branch=${branch}&product=${product}&period=${period}`;
+}
+
+/** Fetch filtered data and refresh all KPIs and charts with graceful error/empty handling */
 function loadDashboard() {
     updateSegmentedGliders();
-    setErrorState(null);
-
-    const boxes = document.querySelectorAll(".chart-box");
-    boxes.forEach(b => (b.style.opacity = "0.35"));
+    setStatusBanners({});
+    setLoadingState(true);
 
     const branch = encodeURIComponent(getRadioValue("branch"));
     const product = encodeURIComponent(getRadioValue("product"));
@@ -514,29 +872,37 @@ function loadDashboard() {
 
     Promise.all([
         fetch(`/api/sales?branch=${branch}&product=${product}&period=${period}`).then(r => {
-            if (!r.ok) throw new Error(`Server returned HTTP ${r.status}`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
             return r.json();
         }),
         fetch(`/api/sales?branch=${branch}&product=ALL&period=${period}`).then(r => {
-            if (!r.ok) throw new Error(`Server returned HTTP ${r.status}`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json();
+        }),
+        fetch(`/api/sales?branch=${branch}&product=${product}&period=ALL`).then(r => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
             return r.json();
         })
     ])
-        .then(([filteredData, hubAllProductsData]) => {
+        .then(([filteredData, hubAllProductsData, fullYearData]) => {
+            setStatusBanners({ isEmpty: filteredData.length === 0 });
             updateKPIs(filteredData);
             updateBarChart(filteredData);
             updateLineChart(filteredData);
             updateDonutChart(hubAllProductsData);
             updateStackedChart(filteredData);
+            updateEmployeeChart(filteredData);
+            updateMarginChart(filteredData);
+            updateHalfYearChart(fullYearData);
             toggleBarSeries();
         })
         .catch(err => {
-            setErrorState(`Unable to load sales data from Flask API (${err.message}). Verify app.py is running.`);
+            setStatusBanners({
+                errorMessage: `Unable to load sales data from Flask API (${err.message}). Verify app.py is running.`
+            });
         })
         .finally(() => {
-            setTimeout(() => {
-                boxes.forEach(b => (b.style.opacity = "1"));
-            }, 90);
+            setTimeout(() => setLoadingState(false), 90);
         });
 }
 

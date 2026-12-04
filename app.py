@@ -1,3 +1,4 @@
+import csv
 import io
 import os
 import sqlite3
@@ -10,7 +11,7 @@ DB_PATH = os.path.join(BASE_DIR, "company.db")
 
 
 def get_db_connection():
-    """Create a SQLite connection with foreign key enforcement enabled."""
+    """Open a SQLite connection with Row access and foreign key enforcement."""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -18,27 +19,25 @@ def get_db_connection():
 
 
 def init_db():
-    """Initialize normalized 3NF schema (branches, products, sales) and seed 12 months of Apple retail data."""
+    """Create normalized 3NF tables (branches, products, sales) and seed realistic FY 2026 data."""
     conn = get_db_connection()
     cur = conn.cursor()
 
-    # Check if normalized tables already exist and are populated
+    # Skip seeding if normalized sales table already exists and contains 144 records
     cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sales'")
-    has_sales_table = cur.fetchone() is not None
-
-    if has_sales_table:
+    if cur.fetchone() is not None:
         cur.execute("SELECT COUNT(*) FROM sales")
-        if cur.fetchone()[0] > 0:
+        if cur.fetchone()[0] >= 144:
             conn.close()
             return
 
-    # Drop legacy flat table if upgrading from v1
+    # Rebuild clean normalized schema
     cur.execute("DROP TABLE IF EXISTS sales_data")
     cur.execute("DROP TABLE IF EXISTS sales")
     cur.execute("DROP TABLE IF EXISTS products")
     cur.execute("DROP TABLE IF EXISTS branches")
 
-    # 1. Branches dimension table (includes branch metadata and employee headcount)
+    # 1. Regional retail hubs dimension table
     cur.execute("""
         CREATE TABLE branches (
             branch_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,7 +48,7 @@ def init_db():
         )
     """)
 
-    # 2. Products dimension table (includes retail unit price and manufacturing unit cost)
+    # 2. Hardware product catalog dimension table
     cur.execute("""
         CREATE TABLE products (
             product_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,7 +59,7 @@ def init_db():
         )
     """)
 
-    # 3. Sales fact table with foreign keys, numeric month (1-12), units sold, revenue, and net profit
+    # 3. Monthly sales fact table linking branches and products via foreign keys
     cur.execute("""
         CREATE TABLE sales (
             sale_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,7 +76,6 @@ def init_db():
         )
     """)
 
-    # Seed Branches
     branches_seed = [
         ("Cupertino", "United States", "North America", 145),
         ("London", "United Kingdom", "Europe", 112),
@@ -89,18 +87,16 @@ def init_db():
         branches_seed,
     )
 
-    # Seed Products
     products_seed = [
-        ("iPhone", "Smartphone", 999.0, 620.0),
-        ("MacBook", "Laptop", 1799.0, 1180.0),
-        ("iPad", "Tablet", 799.0, 510.0),
+        ("iPhone", "Smartphone", 999.0, 610.0),
+        ("MacBook", "Laptop", 1799.0, 1190.0),
+        ("iPad", "Tablet", 799.0, 525.0),
     ]
     cur.executemany(
         "INSERT INTO products (product_name, category, unit_price, unit_cost) VALUES (?, ?, ?, ?)",
         products_seed,
     )
 
-    # Map IDs and pricing for deterministic 12-month (FY 2026) transactional generation
     cur.execute("SELECT branch_id, branch_name FROM branches")
     branch_map = {row["branch_name"]: row["branch_id"] for row in cur.fetchall()}
 
@@ -116,24 +112,51 @@ def init_db():
         (9, "Sep"), (10, "Oct"), (11, "Nov"), (12, "Dec"),
     ]
 
-    # Realistic base monthly units per hub & product + seasonal growth curve (Q4 holiday spike)
+    # Distinct baseline monthly units per hub & product
     base_units = {
-        ("Cupertino", "iPhone"): 145, ("Cupertino", "MacBook"): 68, ("Cupertino", "iPad"): 85,
-        ("London", "iPhone"): 118, ("London", "MacBook"): 56, ("London", "iPad"): 70,
-        ("Tokyo", "iPhone"): 132, ("Tokyo", "MacBook"): 62, ("Tokyo", "iPad"): 78,
-        ("Dubai", "iPhone"): 110, ("Dubai", "MacBook"): 52, ("Dubai", "iPad"): 64,
+        ("Cupertino", "iPhone"): 152, ("Cupertino", "MacBook"): 72, ("Cupertino", "iPad"): 88,
+        ("London", "iPhone"): 114, ("London", "MacBook"): 58, ("London", "iPad"): 66,
+        ("Tokyo", "iPhone"): 138, ("Tokyo", "MacBook"): 60, ("Tokyo", "iPad"): 84,
+        ("Dubai", "iPhone"): 108, ("Dubai", "MacBook"): 54, ("Dubai", "iPad"): 61,
     }
-    seasonal_factors = [1.00, 1.04, 1.08, 1.06, 1.12, 1.15, 1.14, 1.18, 1.28, 1.32, 1.42, 1.50]
+
+    # Hub-specific 12-month seasonality curves so regional trends differ realistically
+    hub_seasonality = {
+        "Cupertino": [0.96, 1.00, 1.05, 1.04, 1.10, 1.16, 1.12, 1.15, 1.36, 1.40, 1.48, 1.56],
+        "London":    [0.92, 0.95, 1.02, 1.08, 1.11, 1.09, 1.04, 1.07, 1.22, 1.28, 1.44, 1.52],
+        "Tokyo":     [1.06, 1.02, 1.24, 1.28, 1.14, 1.10, 1.18, 1.15, 1.26, 1.24, 1.32, 1.38],
+        "Dubai":     [1.18, 1.15, 1.10, 1.02, 0.94, 0.88, 0.86, 0.92, 1.08, 1.24, 1.38, 1.46],
+    }
+
+    # Regional price & promotional discount multipliers so profit margins differ across hubs
+    hub_price_factor = {
+        "Cupertino": 1.00,  # US MSRP baseline
+        "London":    1.05,  # UK regional pricing premium
+        "Tokyo":     0.97,  # Back-to-school / carrier bundle discount
+        "Dubai":     1.04,  # Flagship retail margin
+    }
+    product_promo_offset = {
+        "iPhone":  0.01,
+        "MacBook": -0.02,
+        "iPad":    0.00,
+    }
 
     sales_rows = []
     for m_num, m_name in months:
-        factor = seasonal_factors[m_num - 1]
         for (b_name, p_name), base_u in base_units.items():
             b_id = branch_map[b_name]
-            p_id, price, cost = product_map[p_name]
-            units = int(round(base_u * factor))
-            revenue = round(units * price, 2)
-            net_profit = round(units * (price - cost), 2)
+            p_id, base_price, unit_cost = product_map[p_name]
+
+            # Apply hub seasonality + subtle product-specific wave
+            season = hub_seasonality[b_name][m_num - 1]
+            product_wave = 1.0 + (0.04 if (p_name == "MacBook" and m_num in (8, 9)) else 0.0)
+            units = int(round(base_u * season * product_wave))
+
+            # Effective realized selling price per unit after regional/promotional adjustments
+            effective_price = base_price * (hub_price_factor[b_name] + product_promo_offset[p_name])
+            revenue = round(units * effective_price, 2)
+            net_profit = round(units * (effective_price - unit_cost), 2)
+
             sales_rows.append((b_id, p_id, 2026, m_num, m_name, units, revenue, net_profit))
 
     cur.executemany(
@@ -148,23 +171,12 @@ def init_db():
     conn.close()
 
 
-# Initialize SQLite database at module startup so both `python app.py` and `flask run` work
+# Build database on module load so both `python app.py` and `flask run` work immediately
 init_db()
 
 
-@app.route("/")
-def index():
-    """Render the main Apple Executive Analytics Dashboard."""
-    return render_template("dashboard.html")
-
-
-@app.route("/api/sales")
-def get_sales():
-    """Return joined sales records filtered by branch, product, and reporting half (H1/H2/ALL)."""
-    branch = request.args.get("branch", "ALL")
-    product = request.args.get("product", "ALL")
-    period = request.args.get("period", "ALL")  # ALL, H1 (months 1-6), H2 (months 7-12)
-
+def build_filtered_query(branch, product, period):
+    """Build parameterized SQL JOIN query for branch, product, and reporting half filters."""
     query = """
         SELECT
             s.sale_id,
@@ -203,19 +215,64 @@ def get_sales():
         query += " AND s.month_num BETWEEN 7 AND 12"
 
     query += " ORDER BY s.year ASC, s.month_num ASC, b.branch_id ASC, p.product_id ASC"
+    return query, params
 
+
+@app.route("/")
+def index():
+    """Render the Apple Inc. Global Retail Performance dashboard."""
+    return render_template("dashboard.html")
+
+
+@app.route("/api/sales")
+def get_sales():
+    """Return filtered joined sales records as JSON."""
+    branch = request.args.get("branch", "ALL")
+    product = request.args.get("product", "ALL")
+    period = request.args.get("period", "ALL")
+
+    query, params = build_filtered_query(branch, product, period)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute(query, params)
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return jsonify(rows)
+
+
+@app.route("/api/export-csv")
+def export_filtered_csv():
+    """Download the currently filtered sales dataset as a clean CSV file."""
+    branch = request.args.get("branch", "ALL")
+    product = request.args.get("product", "ALL")
+    period = request.args.get("period", "ALL")
+
+    query, params = build_filtered_query(branch, product, period)
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute(query, params)
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
 
-    return jsonify(rows)
+    output = io.StringIO()
+    if rows:
+        writer = csv.DictWriter(output, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    mem = io.BytesIO(output.getvalue().encode("utf-8"))
+    mem.seek(0)
+    return send_file(
+        mem,
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name=f"apple_retail_{branch}_{product}_{period}.csv".lower(),
+    )
 
 
 @app.route("/api/tables")
 def get_tables():
-    """Return normalized database tables (branches, products, sales sample) for report snapshots."""
+    """Return normalized database tables for the Database Tables inspector view."""
     conn = get_db_connection()
     cur = conn.cursor()
 
@@ -242,7 +299,7 @@ def get_tables():
 
 @app.route("/api/source")
 def get_source_code():
-    """Serve project source files so TAs can inspect code directly inside the dashboard."""
+    """Return commented application source files for in-dashboard inspection."""
     target_files = [
         "app.py",
         os.path.join("templates", "dashboard.html"),
@@ -261,7 +318,7 @@ def get_source_code():
 
 @app.route("/download-source")
 def download_source_zip():
-    """Bundle and download the complete application source code as a ZIP archive."""
+    """Package clean source code (excluding __pycache__ and company.db) into a downloadable ZIP."""
     memory_file = io.BytesIO()
     include_paths = [
         "app.py",
@@ -270,7 +327,6 @@ def download_source_zip():
         os.path.join("templates", "dashboard.html"),
         os.path.join("static", "app.js"),
         os.path.join("static", "style.css"),
-        os.path.join("static", "apple-logo.svg"),
     ]
     with zipfile.ZipFile(memory_file, "w", zipfile.ZIP_DEFLATED) as zf:
         for rel_path in include_paths:
