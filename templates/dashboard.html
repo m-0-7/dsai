@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Multinational Company Dashboard</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="https://cdn.amcharts.com/lib/5/index.js"></script>
@@ -12,19 +13,50 @@
 
     <div class="header">
         <h2>Global Enterprise Dashboard (Multinational Company)</h2>
+        <p>Interactive Financial Visualization Across Branches, Product Lines &amp; Reporting Months</p>
     </div>
 
     <div class="filters">
-        <strong>Select Branch:</strong>
-        <label><input type="radio" name="branch" value="ALL" checked onchange="loadDashboard()"> All Branches</label>
-        <label><input type="radio" name="branch" value="Cairo" onchange="loadDashboard()"> Cairo</label>
-        <label><input type="radio" name="branch" value="Dubai" onchange="loadDashboard()"> Dubai</label>
-        <label><input type="radio" name="branch" value="Berlin" onchange="loadDashboard()"> Berlin</label>
+        <div class="filter-group">
+            <strong>Select Branch:</strong>
+            <label><input type="radio" name="branch" value="ALL" checked onchange="loadDashboard()"> All Branches</label>
+            <label><input type="radio" name="branch" value="Cairo" onchange="loadDashboard()"> Cairo</label>
+            <label><input type="radio" name="branch" value="Dubai" onchange="loadDashboard()"> Dubai</label>
+            <label><input type="radio" name="branch" value="Berlin" onchange="loadDashboard()"> Berlin</label>
+        </div>
+
+        <div class="filter-group">
+            <strong>Product Line:</strong>
+            <select id="productFilter" onchange="loadDashboard()">
+                <option value="ALL" selected>All Products</option>
+                <option value="Laptops">Laptops</option>
+                <option value="Phones">Phones</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="kpi-row">
+        <div class="kpi-card">
+            <span class="kpi-label">Total Revenue</span>
+            <span id="kpiRevenue" class="kpi-value">$0</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Total Profit</span>
+            <span id="kpiProfit" class="kpi-value">$0</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Overall Profit Margin</span>
+            <span id="kpiMargin" class="kpi-value">0.0%</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-label">Active Records</span>
+            <span id="kpiCount" class="kpi-value">0</span>
+        </div>
     </div>
 
     <div class="grid">
         <div class="card">
-            <h3>Revenue vs Profit by Record</h3>
+            <h3>Revenue vs. Profit by Record</h3>
             <div id="barChartDiv" class="chart-box"></div>
         </div>
         <div class="card">
