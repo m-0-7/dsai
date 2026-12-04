@@ -242,7 +242,7 @@ def get_sales():
 
 @app.route("/api/export-csv")
 def export_filtered_csv():
-    """Download the currently filtered sales dataset as a clean CSV file."""
+    """Download the currently filtered sales dataset as a clean CSV file (always includes headers)."""
     branch = request.args.get("branch", "ALL")
     product = request.args.get("product", "ALL")
     period = request.args.get("period", "ALL")
@@ -252,12 +252,13 @@ def export_filtered_csv():
     cur = conn.cursor()
     cur.execute(query, params)
     rows = [dict(r) for r in cur.fetchall()]
+    fieldnames = [desc[0] for desc in cur.description]
     conn.close()
 
     output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=fieldnames)
+    writer.writeheader()
     if rows:
-        writer = csv.DictWriter(output, fieldnames=list(rows[0].keys()))
-        writer.writeheader()
         writer.writerows(rows)
 
     mem = io.BytesIO(output.getvalue().encode("utf-8"))

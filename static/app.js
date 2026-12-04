@@ -552,7 +552,7 @@ function toggleUnitMixCard() {
 }
 
 /** ======================================================================== */
-/** CHART 5: Revenue per Employee by Hub (Uses branches.employees)           */
+/** CHART 5: Revenue per Employee by Hub (Total Hub Revenue / Staff Count)   */
 /** ======================================================================== */
 function initEmployeeChart() {
     const root = am5.Root.new("empChartDiv");
@@ -600,12 +600,12 @@ function initEmployeeChart() {
     return { root, xAxis, series };
 }
 
-function updateEmployeeChart(data) {
+function updateEmployeeChart(allProductHubData) {
     const isFirstLoad = !empChartState;
     if (isFirstLoad) empChartState = initEmployeeChart();
 
     const byHub = {};
-    data.forEach(item => {
+    allProductHubData.forEach(item => {
         if (!byHub[item.branch]) {
             byHub[item.branch] = { branch: item.branch, revenue: 0, employees: item.employees };
         }
@@ -891,7 +891,7 @@ function loadDashboard() {
             updateLineChart(filteredData);
             updateDonutChart(hubAllProductsData);
             updateStackedChart(filteredData);
-            updateEmployeeChart(filteredData);
+            updateEmployeeChart(hubAllProductsData);
             updateMarginChart(filteredData);
             updateHalfYearChart(fullYearData);
             toggleBarSeries();
