@@ -67,32 +67,33 @@ function updateKPIs(data) {
 
 /** Helper to attach clean axis titles to XYChart X and Y axes */
 function addAxisTitles(root, xAxis, yAxis, xTitleText, yTitleText) {
-    xAxis.children.push(
-        am5.Label.new(root, {
-            text: xTitleText,
-            x: am5.p50,
-            centerX: am5.p50,
-            paddingTop: 8,
-            fontSize: 12,
-            fontWeight: "600",
-            fill: am5.color(0x6e6e73)
-        })
-    );
-    yAxis.children.unshift(
-        am5.Label.new(root, {
-            text: yTitleText,
-            rotation: -90,
-            y: am5.p50,
-            centerX: am5.p50,
-            paddingBottom: 8,
-            fontSize: 12,
-            fontWeight: "600",
-            fill: am5.color(0x6e6e73)
-        })
-    );
+    const xLabel = am5.Label.new(root, {
+        text: xTitleText,
+        x: am5.p50,
+        centerX: am5.p50,
+        paddingTop: 8,
+        fontSize: 12,
+        fontWeight: "600",
+        fill: am5.color(0x6e6e73)
+    });
+    xAxis.children.push(xLabel);
+
+    const yLabel = am5.Label.new(root, {
+        text: yTitleText,
+        rotation: -90,
+        y: am5.p50,
+        centerX: am5.p50,
+        paddingBottom: 8,
+        fontSize: 12,
+        fontWeight: "600",
+        fill: am5.color(0x6e6e73)
+    });
+    yAxis.children.unshift(yLabel);
+
+    return { xLabel, yLabel };
 }
 
-/** CHART 1: Aggregated Grouped Column Chart (Gross Revenue vs. Net Profit by Regional Hub) */
+/** CHART 1: Aggregated Grouped Column Chart (dynamically drills into Products when a single Hub is chosen) */
 function initBarChart() {
     const root = am5.Root.new("barChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -117,12 +118,12 @@ function initBarChart() {
     yRenderer.grid.template.setAll({ strokeOpacity: 0.08 });
 
     const xAxis = chart.xAxes.push(
-        am5xy.CategoryAxis.new(root, { categoryField: "branch", renderer: xRenderer })
+        am5xy.CategoryAxis.new(root, { categoryField: "label", renderer: xRenderer })
     );
     const yAxis = chart.yAxes.push(
         am5xy.ValueAxis.new(root, { renderer: yRenderer, min: 0 })
     );
-    addAxisTitles(root, xAxis, yAxis, "Regional Retail Hub", "Amount (USD)");
+    const axisLabels = addAxisTitles(root, xAxis, yAxis, "Regional Retail Hub", "Amount (USD)");
 
     const revSeries = chart.series.push(
         am5xy.ColumnSeries.new(root, {
@@ -130,7 +131,7 @@ function initBarChart() {
             xAxis,
             yAxis,
             valueYField: "revenue",
-            categoryXField: "branch",
+            categoryXField: "label",
             fill: am5.color(0x0071e3),
             stroke: am5.color(0x0071e3),
             interpolationDuration: 450,
@@ -148,7 +149,7 @@ function initBarChart() {
             xAxis,
             yAxis,
             valueYField: "net_profit",
-            categoryXField: "branch",
+            categoryXField: "label",
             fill: am5.color(0x34c759),
             stroke: am5.color(0x34c759),
             interpolationDuration: 450,
@@ -164,24 +165,39 @@ function initBarChart() {
     legend.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f) });
     legend.data.setAll(chart.series.values);
 
-    return { root, xAxis, revSeries, profSeries };
+    return { root, xAxis, revSeries, profSeries, axisLabels };
 }
 
 function updateBarChart(data) {
     const isFirstLoad = !barChartState;
     if (isFirstLoad) barChartState = initBarChart();
 
-    // Aggregate revenue and net profit by regional hub to prevent 24-bar clutter
-    const byBranch = {};
+    const selectedBranch = getRadioValue("branch");
+    const groupByProduct = selectedBranch !== "ALL";
+
+    // Update chart title and X-axis title dynamically when drilling into a single hub
+    const titleEl = document.getElementById("barChartTitle");
+    if (titleEl) {
+        titleEl.textContent = groupByProduct
+            ? `Gross Revenue vs. Net Profit in ${selectedBranch} (by Product Line)`
+            : "Gross Revenue vs. Net Profit by Regional Hub";
+    }
+    barChartState.axisLabels.xLabel.set(
+        "text",
+        groupByProduct ? `Product Line (${selectedBranch})` : "Regional Retail Hub"
+    );
+
+    const grouped = {};
     data.forEach(item => {
-        if (!byBranch[item.branch]) {
-            byBranch[item.branch] = { branch: item.branch, revenue: 0, net_profit: 0 };
+        const key = groupByProduct ? item.product : item.branch;
+        if (!grouped[key]) {
+            grouped[key] = { label: key, revenue: 0, net_profit: 0 };
         }
-        byBranch[item.branch].revenue += item.revenue;
-        byBranch[item.branch].net_profit += item.net_profit;
+        grouped[key].revenue += item.revenue;
+        grouped[key].net_profit += item.net_profit;
     });
 
-    const chartData = Object.values(byBranch);
+    const chartData = Object.values(grouped);
     barChartState.xAxis.data.setAll(chartData);
     barChartState.revSeries.data.setAll(chartData);
     barChartState.profSeries.data.setAll(chartData);
@@ -268,7 +284,6 @@ function updateLineChart(data) {
     const isFirstLoad = !lineChartState;
     if (isFirstLoad) lineChartState = initLineChart();
 
-    // Group by numeric month_num from SQLite (no hardcoded month array)
     const byMonth = {};
     data.forEach(item => {
         if (!byMonth[item.month_num]) {
@@ -309,9 +324,9 @@ function initDonutChart() {
     );
 
     series.get("colors").set("colors", [
-        am5.color(0x0071e3), // Apple Blue - iPhone
-        am5.color(0x34c759), // Apple Green - MacBook
-        am5.color(0xff9500)  // Apple Orange - iPad
+        am5.color(0x0071e3),
+        am5.color(0x34c759),
+        am5.color(0xff9500)
     ]);
 
     series.slices.template.setAll({
@@ -476,7 +491,6 @@ function loadDashboard() {
     const product = encodeURIComponent(getRadioValue("product"));
     const period = encodeURIComponent(getRadioValue("period"));
 
-    // Fetch filtered data AND hub-level all-product data for the always-visible Donut chart
     Promise.all([
         fetch(`/api/sales?branch=${branch}&product=${product}&period=${period}`).then(r => {
             if (!r.ok) throw new Error(`Server returned HTTP ${r.status}`);
