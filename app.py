@@ -1,5 +1,4 @@
-﻿import os
-import sqlite3
+﻿import sqlite3
 from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
@@ -21,26 +20,39 @@ def init_db():
         )
     """)
 
-    cur.execute("SELECT COUNT(*) FROM sales_data")
-    count = cur.fetchone()[0]
+    # Check if Apple data is already seeded; if old non-Apple data exists, refresh it
+    cur.execute("SELECT COUNT(*) FROM sales_data WHERE product IN ('iPhone', 'MacBook', 'iPad')")
+    apple_count = cur.fetchone()[0]
 
-    # Seed balanced dataset across all 3 branches, 2 products, and 2 months (12 records)
-    if count == 0:
+    if apple_count == 0:
+        cur.execute("DELETE FROM sales_data")
         rows = [
-            # January (6 records)
-            ("Cairo", "Laptops", "Jan", 50000, 12000),
-            ("Cairo", "Phones", "Jan", 40000, 10000),
-            ("Dubai", "Laptops", "Jan", 75000, 20000),
-            ("Dubai", "Phones", "Jan", 65000, 18000),
-            ("Berlin", "Laptops", "Jan", 60000, 15000),
-            ("Berlin", "Phones", "Jan", 45000, 11000),
-            # February (6 records - balanced across all branches & products)
-            ("Cairo", "Laptops", "Feb", 55000, 14000),
-            ("Cairo", "Phones", "Feb", 44000, 11500),
-            ("Dubai", "Laptops", "Feb", 80000, 22000),
-            ("Dubai", "Phones", "Feb", 70000, 19500),
-            ("Berlin", "Laptops", "Feb", 64000, 16500),
-            ("Berlin", "Phones", "Feb", 52000, 13000),
+            # January
+            ("Cupertino", "iPhone", "Jan", 145000, 52000),
+            ("Cupertino", "MacBook", "Jan", 110000, 36000),
+            ("Cupertino", "iPad", "Jan", 68000, 21000),
+            ("London", "iPhone", "Jan", 120000, 42000),
+            ("London", "MacBook", "Jan", 92000, 29000),
+            ("London", "iPad", "Jan", 54000, 16500),
+            ("Tokyo", "iPhone", "Jan", 132000, 47000),
+            ("Tokyo", "MacBook", "Jan", 98000, 31500),
+            ("Tokyo", "iPad", "Jan", 61000, 19000),
+            ("Dubai", "iPhone", "Jan", 115000, 41000),
+            ("Dubai", "MacBook", "Jan", 88000, 28000),
+            ("Dubai", "iPad", "Jan", 50000, 15500),
+            # February
+            ("Cupertino", "iPhone", "Feb", 158000, 57500),
+            ("Cupertino", "MacBook", "Feb", 118000, 39000),
+            ("Cupertino", "iPad", "Feb", 72000, 22500),
+            ("London", "iPhone", "Feb", 128000, 45500),
+            ("London", "MacBook", "Feb", 97000, 31000),
+            ("London", "iPad", "Feb", 58000, 18000),
+            ("Tokyo", "iPhone", "Feb", 140000, 50500),
+            ("Tokyo", "MacBook", "Feb", 105000, 34000),
+            ("Tokyo", "iPad", "Feb", 65000, 20500),
+            ("Dubai", "iPhone", "Feb", 124000, 44500),
+            ("Dubai", "MacBook", "Feb", 94000, 30000),
+            ("Dubai", "iPad", "Feb", 55000, 17200),
         ]
         cur.executemany(
             "INSERT INTO sales_data (branch, product, month, revenue, profit) VALUES (?, ?, ?, ?, ?)",
