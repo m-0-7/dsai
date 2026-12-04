@@ -1,0 +1,38 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Multinational Company Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.amcharts.com/lib/5/index.js"></script>
+    <script src="https://cdn.amcharts.com/lib/5/xy.js"></script>
+    <script src="https://cdn.amcharts.com/lib/5/themes/Animated.js"></script>
+</head>
+<body>
+
+    <div class="header">
+        <h2>Global Enterprise Dashboard (Multinational Company)</h2>
+    </div>
+
+    <div class="filters">
+        <strong>Select Branch:</strong>
+        <label><input type="radio" name="branch" value="ALL" checked onchange="loadDashboard()"> All Branches</label>
+        <label><input type="radio" name="branch" value="Cairo" onchange="loadDashboard()"> Cairo</label>
+        <label><input type="radio" name="branch" value="Dubai" onchange="loadDashboard()"> Dubai</label>
+        <label><input type="radio" name="branch" value="Berlin" onchange="loadDashboard()"> Berlin</label>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Revenue vs Profit by Record</h3>
+            <div id="barChartDiv" class="chart-box"></div>
+        </div>
+        <div class="card">
+            <h3>Profit Trend by Month</h3>
+            <div id="lineChartDiv" class="chart-box"></div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
