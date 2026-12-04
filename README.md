@@ -1,4 +1,4 @@
-﻿# Global Enterprise Dashboard (Multinational Company)
+# Global Enterprise Dashboard (Multinational Company)
 
 Interactive financial visualization dashboard built with Python (Flask), SQLite, and amCharts 5.
 

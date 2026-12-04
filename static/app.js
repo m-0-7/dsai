@@ -1,8 +1,18 @@
-﻿// Global chart state objects so charts update smoothly without destroying roots
+// Global chart state objects so charts update smoothly without destroying roots
 let barChartState = null;
 let lineChartState = null;
 let donutChartState = null;
 let stackedChartState = null;
+
+// Apple-inspired dynamic color palette cycled automatically for any number of products
+const APPLE_PALETTE = [
+    0x0071e3, // Apple Blue
+    0x34c759, // Apple Green
+    0xff9500, // Apple Orange
+    0xaf52de, // Apple Purple
+    0xff2d55, // Apple Pink
+    0x5ac8fa  // Apple Teal
+];
 
 const kpiCurrentValues = { revenue: 0, profit: 0, margin: 0, units: 0 };
 
@@ -132,8 +142,8 @@ function initBarChart() {
             yAxis,
             valueYField: "revenue",
             categoryXField: "label",
-            fill: am5.color(0x0071e3),
-            stroke: am5.color(0x0071e3),
+            fill: am5.color(APPLE_PALETTE[0]),
+            stroke: am5.color(APPLE_PALETTE[0]),
             interpolationDuration: 450,
             interpolationEasing: am5.ease.out(am5.ease.cubic),
             tooltip: am5.Tooltip.new(root, {
@@ -150,8 +160,8 @@ function initBarChart() {
             yAxis,
             valueYField: "net_profit",
             categoryXField: "label",
-            fill: am5.color(0x34c759),
-            stroke: am5.color(0x34c759),
+            fill: am5.color(APPLE_PALETTE[1]),
+            stroke: am5.color(APPLE_PALETTE[1]),
             interpolationDuration: 450,
             interpolationEasing: am5.ease.out(am5.ease.cubic),
             tooltip: am5.Tooltip.new(root, {
@@ -175,7 +185,6 @@ function updateBarChart(data) {
     const selectedBranch = getRadioValue("branch");
     const groupByProduct = selectedBranch !== "ALL";
 
-    // Update chart title and X-axis title dynamically when drilling into a single hub
     const titleEl = document.getElementById("barChartTitle");
     if (titleEl) {
         titleEl.textContent = groupByProduct
@@ -255,8 +264,8 @@ function initLineChart() {
             yAxis,
             valueYField: "net_profit",
             categoryXField: "month_name",
-            stroke: am5.color(0x0071e3),
-            fill: am5.color(0x0071e3),
+            stroke: am5.color(APPLE_PALETTE[0]),
+            fill: am5.color(APPLE_PALETTE[0]),
             interpolationDuration: 450,
             interpolationEasing: am5.ease.out(am5.ease.cubic),
             tooltip: am5.Tooltip.new(root, {
@@ -270,7 +279,7 @@ function initLineChart() {
         am5.Bullet.new(root, {
             sprite: am5.Circle.new(root, {
                 radius: 5,
-                fill: am5.color(0x0071e3),
+                fill: am5.color(APPLE_PALETTE[0]),
                 stroke: am5.color(0xffffff),
                 strokeWidth: 2
             })
@@ -303,7 +312,7 @@ function updateLineChart(data) {
     if (isFirstLoad) lineChartState.series.appear(500);
 }
 
-/** CHART 3: Always-Visible Donut Chart (Revenue Share by Product Line) */
+/** CHART 3: Always-Visible Donut Chart (Data-driven product slices & dynamic Apple color palette) */
 function initDonutChart() {
     const root = am5.Root.new("donutChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -323,11 +332,11 @@ function initDonutChart() {
         })
     );
 
-    series.get("colors").set("colors", [
-        am5.color(0x0071e3),
-        am5.color(0x34c759),
-        am5.color(0xff9500)
-    ]);
+    // Dynamic palette generated from APPLE_PALETTE for any number of products
+    series.get("colors").set(
+        "colors",
+        APPLE_PALETTE.map(hex => am5.color(hex))
+    );
 
     series.slices.template.setAll({
         cornerRadius: 6,
@@ -368,7 +377,7 @@ function updateDonutChart(allProductData) {
     if (isFirstLoad) donutChartState.series.appear(500, 80);
 }
 
-/** CHART 4: Stacked Column Chart (Units Sold by Hub & Product, toggled via Checkbox) */
+/** CHART 4: Stacked Column Chart (Series generated dynamically from products in data) */
 function initStackedChart() {
     const root = am5.Root.new("stackedChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -397,59 +406,71 @@ function initStackedChart() {
     );
     addAxisTitles(root, xAxis, yAxis, "Regional Retail Hub", "Hardware Units Sold");
 
-    const productsConfig = [
-        { key: "iPhone", color: 0x0071e3 },
-        { key: "MacBook", color: 0x34c759 },
-        { key: "iPad", color: 0xff9500 }
-    ];
-
-    const seriesMap = {};
-    productsConfig.forEach(cfg => {
-        const s = chart.series.push(
-            am5xy.ColumnSeries.new(root, {
-                name: cfg.key,
-                stacked: true,
-                xAxis,
-                yAxis,
-                valueYField: cfg.key,
-                categoryXField: "branch",
-                fill: am5.color(cfg.color),
-                stroke: am5.color(cfg.color),
-                interpolationDuration: 450,
-                interpolationEasing: am5.ease.out(am5.ease.cubic),
-                tooltip: am5.Tooltip.new(root, {
-                    labelText: "{categoryX} — {name}: {valueY.formatNumber('#,###')} units"
-                })
-            })
-        );
-        s.columns.template.setAll({ strokeOpacity: 0 });
-        seriesMap[cfg.key] = s;
-    });
-
     const legend = chart.children.push(am5.Legend.new(root, { centerX: am5.p50, x: am5.p50 }));
     legend.labels.template.setAll({ fontSize: 12, fill: am5.color(0x1d1d1f) });
-    legend.data.setAll(chart.series.values);
 
-    return { root, xAxis, seriesMap };
+    return { root, chart, xAxis, yAxis, legend, seriesMap: {} };
 }
 
 function updateStackedChart(data) {
     const isFirstLoad = !stackedChartState;
     if (isFirstLoad) stackedChartState = initStackedChart();
 
+    const { root, chart, xAxis, yAxis, legend, seriesMap } = stackedChartState;
+
+    // Discover unique product names dynamically from incoming API records
+    const products = [...new Set(data.map(item => item.product))];
+
+    // Create series dynamically for any product not yet registered
+    products.forEach(productName => {
+        if (!seriesMap[productName]) {
+            const colorHex = APPLE_PALETTE[Object.keys(seriesMap).length % APPLE_PALETTE.length];
+            const series = chart.series.push(
+                am5xy.ColumnSeries.new(root, {
+                    name: productName,
+                    stacked: true,
+                    xAxis,
+                    yAxis,
+                    valueYField: productName,
+                    categoryXField: "branch",
+                    fill: am5.color(colorHex),
+                    stroke: am5.color(colorHex),
+                    interpolationDuration: 450,
+                    interpolationEasing: am5.ease.out(am5.ease.cubic),
+                    tooltip: am5.Tooltip.new(root, {
+                        labelText: "{categoryX} — {name}: {valueY.formatNumber('#,###')} units"
+                    })
+                })
+            );
+            series.columns.template.setAll({ strokeOpacity: 0 });
+            seriesMap[productName] = series;
+            legend.data.setAll(chart.series.values);
+        }
+    });
+
+    // Build rows with 0 defaults for all known products so stacked bars animate cleanly
     const byBranch = {};
     data.forEach(item => {
         if (!byBranch[item.branch]) {
-            byBranch[item.branch] = { branch: item.branch, iPhone: 0, MacBook: 0, iPad: 0 };
+            byBranch[item.branch] = { branch: item.branch };
+            Object.keys(seriesMap).forEach(p => {
+                byBranch[item.branch][p] = 0;
+            });
         }
-        byBranch[item.branch][item.product] = (byBranch[item.branch][item.product] || 0) + item.units_sold;
+        byBranch[item.branch][item.product] += item.units_sold;
     });
 
     const stackedData = Object.values(byBranch);
-    stackedChartState.xAxis.data.setAll(stackedData);
-    Object.values(stackedChartState.seriesMap).forEach(s => {
-        s.data.setAll(stackedData);
-        if (isFirstLoad) s.appear(500);
+    xAxis.data.setAll(stackedData);
+
+    Object.entries(seriesMap).forEach(([productName, series]) => {
+        series.data.setAll(stackedData);
+        if (products.includes(productName)) {
+            series.show();
+        } else {
+            series.hide();
+        }
+        if (isFirstLoad) series.appear(500);
     });
 }
 
@@ -555,8 +576,16 @@ function loadDatabaseTables() {
                 data.products,
                 ["product_id", "product_name", "category", "unit_price", "unit_cost"]
             );
+
+            const totalSales = data.sales.length;
+            const shownRows = data.sales.slice(0, 24);
+            const salesTitle = document.getElementById("salesTableTitle");
+            if (salesTitle) {
+                salesTitle.innerHTML = `Table 3: <code>sales</code> (Showing First ${shownRows.length} of ${totalSales} Normalized Records)`;
+            }
+
             document.getElementById("salesTableWrap").innerHTML = renderHtmlTable(
-                data.sales.slice(0, 24),
+                shownRows,
                 ["sale_id", "branch_name", "product_name", "year", "month_num", "month_name", "units_sold", "revenue", "net_profit"]
             );
         });
