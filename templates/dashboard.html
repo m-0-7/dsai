@@ -3,40 +3,54 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Apple Inc. — Global Retail &amp; Revenue Dashboard</title>
-    <link rel="icon" type="image/x-icon" href="https://www.apple.com/favicon.ico">
+    <title>Apple Inc. — Global Retail Performance Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='apple-logo.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <script src="https://cdn.amcharts.com/lib/5/index.js"></script>
-    <script src="https://cdn.amcharts.com/lib/5/xy.js"></script>
-    <script src="https://cdn.amcharts.com/lib/5/themes/Animated.js"></script>
+    <!-- Local amCharts 5 libraries for 100% offline execution -->
+    <script src="{{ url_for('static', filename='vendor/amcharts5/index.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/amcharts5/xy.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/amcharts5/percent.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/amcharts5/Animated.js') }}"></script>
 </head>
 <body>
 
+    <!-- Sticky Apple-style translucent top navigation bar -->
     <nav class="navbar">
         <div class="nav-inner">
             <div class="brand">
-                <img src="https://cdn.simpleicons.org/apple/1d1d1f" alt="Apple" width="20" height="20">
-                    <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.06-7.86-9.18-16.85-12.37-26.97-3.19-10.12-4.78-19.65-4.78-28.58 0-10.74 2.68-19.72 8.05-26.94 5.36-7.22 12.14-11 20.33-11.34 4.13 0 8.95 1.24 14.47 3.71 5.51 2.48 9.06 3.75 10.63 3.83 1.23 0 5.14-1.46 11.74-4.38 6.6-2.91 12.18-4.17 16.75-3.79 12.63 1.02 22.13 5.98 28.51 14.88-11.29 6.85-16.85 16.32-16.68 28.41.17 9.5 3.69 17.39 10.56 23.66 4.74 4.35 10.35 7.12 16.84 8.31-1.35 4.24-2.88 8.35-4.59 12.33zM119.22 31.9c0 7.45-2.72 14.41-8.16 20.88-6.55 7.66-14.48 12.08-23.09 11.38-.15-.92-.23-1.91-.23-2.97 0-7.15 3.11-14.81 8.64-21.08 2.76-3.17 6.27-5.8 10.52-7.89 4.25-2.09 8.27-3.25 12.06-3.48.18 1.07.26 2.13.26 3.16z"/>
-                </svg>
+                <img src="{{ url_for('static', filename='apple-logo.svg') }}" alt="Apple" width="20" height="20">
                 <span class="brand-title">Apple Inc.</span>
                 <span class="brand-divider">|</span>
-                <span class="brand-sub">Global Enterprise Analytics</span>
+                <span class="brand-sub">Global Retail Analytics</span>
             </div>
-            <span class="badge">FY 2026 &bull; Live SQLite</span>
+
+            <!-- View switcher tabs: Analytics, Normalized DB Tables, and Source Code -->
+            <div class="nav-tabs">
+                <button class="nav-tab active" data-view="dashboardView" onclick="switchView('dashboardView', this)">Dashboard</button>
+                <button class="nav-tab" data-view="tablesView" onclick="switchView('tablesView', this)">Database Tables</button>
+                <button class="nav-tab" data-view="sourceView" onclick="switchView('sourceView', this)">Source Code</button>
+            </div>
+
+            <div class="client-pill">
+                <span class="client-role">Client: VP of Global Retail Operations</span>
+            </div>
         </div>
     </nav>
 
-    <main class="container">
+    <!-- VIEW 1: INTERACTIVE ANALYTICS DASHBOARD -->
+    <main id="dashboardView" class="container view-section active">
         <div class="page-head">
             <div class="page-title-row">
-                <img src="https://cdn.simpleicons.org/apple/1d1d1f" alt="Apple" width="30" height="30">
-                    <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.06-7.86-9.18-16.85-12.37-26.97-3.19-10.12-4.78-19.65-4.78-28.58 0-10.74 2.68-19.72 8.05-26.94 5.36-7.22 12.14-11 20.33-11.34 4.13 0 8.95 1.24 14.47 3.71 5.51 2.48 9.06 3.75 10.63 3.83 1.23 0 5.14-1.46 11.74-4.38 6.6-2.91 12.18-4.17 16.75-3.79 12.63 1.02 22.13 5.98 28.51 14.88-11.29 6.85-16.85 16.32-16.68 28.41.17 9.5 3.69 17.39 10.56 23.66 4.74 4.35 10.35 7.12 16.84 8.31-1.35 4.24-2.88 8.35-4.59 12.33zM119.22 31.9c0 7.45-2.72 14.41-8.16 20.88-6.55 7.66-14.48 12.08-23.09 11.38-.15-.92-.23-1.91-.23-2.97 0-7.15 3.11-14.81 8.64-21.08 2.76-3.17 6.27-5.8 10.52-7.89 4.25-2.09 8.27-3.25 12.06-3.48.18 1.07.26 2.13.26 3.16z"/>
-                </svg>
+                <img src="{{ url_for('static', filename='apple-logo.svg') }}" alt="Apple" width="30" height="30">
                 <h1>Global Retail Performance</h1>
             </div>
-            <p>Regional revenue, net operating profit, and product line breakdown across flagship hubs.</p>
+            <p>FY 2026 revenue, net profit, unit volume, and margin analytics across flagship Apple hubs.</p>
         </div>
 
+        <!-- Error banner shown automatically if /api/sales fails -->
+        <div id="errorBanner" class="error-banner" hidden></div>
+
+        <!-- Primary Radio Filters (Hub, Product Line, Reporting Half) -->
         <section class="filters">
             <div class="segmented-control" role="radiogroup" aria-label="Select Regional Hub">
                 <label class="seg-item">
@@ -79,47 +93,150 @@
                     <span>iPad</span>
                 </label>
             </div>
+
+            <div class="segmented-control" role="radiogroup" aria-label="Select Period">
+                <label class="seg-item">
+                    <input type="radio" name="period" value="ALL" checked onchange="loadDashboard()">
+                    <span>Full Year (12M)</span>
+                </label>
+                <label class="seg-item">
+                    <input type="radio" name="period" value="H1" onchange="loadDashboard()">
+                    <span>H1 (Jan–Jun)</span>
+                </label>
+                <label class="seg-item">
+                    <input type="radio" name="period" value="H2" onchange="loadDashboard()">
+                    <span>H2 (Jul–Dec)</span>
+                </label>
+            </div>
         </section>
 
+        <!-- Checkbox Controls for Chart Series & Conditional Chart Visibility -->
+        <section class="checkbox-bar">
+            <span class="cb-title">Chart Controls:</span>
+            <label class="cb-item">
+                <input type="checkbox" id="chkRevenue" checked onchange="toggleBarSeries()">
+                <span>Show Gross Revenue Series</span>
+            </label>
+            <label class="cb-item">
+                <input type="checkbox" id="chkProfit" checked onchange="toggleBarSeries()">
+                <span>Show Net Profit Series</span>
+            </label>
+            <label class="cb-item">
+                <input type="checkbox" id="chkUnitChart" checked onchange="toggleUnitMixCard()">
+                <span>Show Product Unit Mix Chart (Stacked Bar)</span>
+            </label>
+        </section>
+
+        <!-- Executive KPI Summary Cards -->
         <section class="kpi-row">
             <div class="kpi-card">
                 <span class="kpi-label">Gross Revenue</span>
                 <span id="kpiRevenue" class="kpi-value">$0</span>
-                <span class="kpi-sub">Total regional sales</span>
+                <span class="kpi-sub">Total retail sales</span>
             </div>
             <div class="kpi-card">
                 <span class="kpi-label">Net Profit</span>
                 <span id="kpiProfit" class="kpi-value">$0</span>
-                <span class="kpi-sub">Operating income</span>
+                <span class="kpi-sub">Revenue minus unit cost</span>
             </div>
             <div class="kpi-card">
-                <span class="kpi-label">Gross Margin</span>
+                <span class="kpi-label">Profit Margin</span>
                 <span id="kpiMargin" class="kpi-value">0.0%</span>
-                <span class="kpi-sub">Profit-to-revenue ratio</span>
+                <span class="kpi-sub">Net profit-to-revenue ratio</span>
             </div>
             <div class="kpi-card">
-                <span class="kpi-label">Reporting Entries</span>
-                <span id="kpiCount" class="kpi-value">0</span>
-                <span class="kpi-sub">Filtered SQLite records</span>
+                <span class="kpi-label">Units Sold</span>
+                <span id="kpiUnits" class="kpi-value">0</span>
+                <span class="kpi-sub">Total hardware units</span>
             </div>
         </section>
 
+        <!-- Primary 2x2 Chart Grid -->
         <section class="grid">
+            <!-- Chart 1: Aggregated Grouped Column Chart (Branch Radio + Checkboxes) -->
             <div class="card">
                 <div class="card-head">
-                    <h3>Revenue vs. Net Profit by Hub &amp; Product</h3>
-                    <p>Side-by-side comparison across monthly reporting tuples</p>
+                    <div>
+                        <h3>Gross Revenue vs. Net Profit by Regional Hub</h3>
+                        <p>Aggregated financial comparison (controlled by Hub/Product radios &amp; series checkboxes)</p>
+                    </div>
+                    <span class="trigger-badge">Radio + Checkbox</span>
                 </div>
                 <div id="barChartDiv" class="chart-box"></div>
             </div>
+
+            <!-- Chart 2: 12-Month Net Profit Trajectory (Sorted by numeric month_num) -->
             <div class="card">
                 <div class="card-head">
-                    <h3>Monthly Net Profit Trajectory</h3>
-                    <p>Aggregated operating profit progression across reporting periods</p>
+                    <div>
+                        <h3>Monthly Net Profit Trajectory (FY 2026)</h3>
+                        <p>Chronological net profit trend ordered by numeric month (1–12)</p>
+                    </div>
+                    <span class="trigger-badge">Radio Filter</span>
                 </div>
                 <div id="lineChartDiv" class="chart-box"></div>
             </div>
+
+            <!-- Chart 3: Always-Visible Product Revenue Share Donut Chart -->
+            <div class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Revenue Share by Product Line</h3>
+                        <p>Always-visible portfolio mix across iPhone, MacBook, and iPad for selected hub</p>
+                    </div>
+                    <span class="trigger-badge">Always Visible</span>
+                </div>
+                <div id="donutChartDiv" class="chart-box"></div>
+            </div>
+
+            <!-- Chart 4: Stacked Bar Chart of Units Sold (Toggled via Checkbox) -->
+            <div id="unitMixCard" class="card">
+                <div class="card-head">
+                    <div>
+                        <h3>Hardware Units Sold by Hub &amp; Product</h3>
+                        <p>Stacked unit volume breakdown (toggled via top checkbox control)</p>
+                    </div>
+                    <span class="trigger-badge">Checkbox Toggle</span>
+                </div>
+                <div id="stackedChartDiv" class="chart-box"></div>
+            </div>
         </section>
+    </main>
+
+    <!-- VIEW 2: NORMALIZED SQLITE DATABASE TABLES (FOR REPORT SNAPSHOTS) -->
+    <main id="tablesView" class="container view-section">
+        <div class="page-head">
+            <h1>Normalized SQLite Database Schema (3NF)</h1>
+            <p>Live inspection of <code>branches</code>, <code>products</code>, and <code>sales</code> tables in <code>company.db</code>.</p>
+        </div>
+
+        <div class="table-card">
+            <h3>Table 1: <code>branches</code> (Regional Retail Hubs &amp; Headcount)</h3>
+            <div class="table-wrap" id="branchesTableWrap"></div>
+        </div>
+
+        <div class="table-card">
+            <h3>Table 2: <code>products</code> (Hardware Catalog, Retail Price &amp; Unit Cost)</h3>
+            <div class="table-wrap" id="productsTableWrap"></div>
+        </div>
+
+        <div class="table-card">
+            <h3>Table 3: <code>sales</code> (144 Normalized Monthly Records — First 24 Rows Shown)</h3>
+            <div class="table-wrap" id="salesTableWrap"></div>
+        </div>
+    </main>
+
+    <!-- VIEW 3: IN-DASHBOARD SOURCE CODE VIEWER & DOWNLOAD (RUBRIC DELIVERABLE) -->
+    <main id="sourceView" class="container view-section">
+        <div class="page-head source-head">
+            <div>
+                <h1>Application Source Code</h1>
+                <p>Inspect commented Flask, HTML, JavaScript, and CSS source files or download the complete ZIP archive.</p>
+            </div>
+            <a href="/download-source" class="download-btn">Download Source ZIP</a>
+        </div>
+
+        <div id="sourceFilesContainer" class="source-list"></div>
     </main>
 
     <script src="{{ url_for('static', filename='app.js') }}"></script>
