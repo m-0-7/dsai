@@ -23,7 +23,6 @@ def init_db():
     conn = get_db_connection()
     cur = conn.cursor()
 
-    # Skip seeding if normalized sales table already exists and contains 144 records
     cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sales'")
     if cur.fetchone() is not None:
         cur.execute("SELECT COUNT(*) FROM sales")
@@ -31,13 +30,11 @@ def init_db():
             conn.close()
             return
 
-    # Rebuild clean normalized schema
     cur.execute("DROP TABLE IF EXISTS sales_data")
     cur.execute("DROP TABLE IF EXISTS sales")
     cur.execute("DROP TABLE IF EXISTS products")
     cur.execute("DROP TABLE IF EXISTS branches")
 
-    # 1. Regional retail hubs dimension table
     cur.execute("""
         CREATE TABLE branches (
             branch_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,7 +45,6 @@ def init_db():
         )
     """)
 
-    # 2. Hardware product catalog dimension table
     cur.execute("""
         CREATE TABLE products (
             product_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,7 +55,6 @@ def init_db():
         )
     """)
 
-    # 3. Monthly sales fact table linking branches and products via foreign keys
     cur.execute("""
         CREATE TABLE sales (
             sale_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -112,7 +107,6 @@ def init_db():
         (9, "Sep"), (10, "Oct"), (11, "Nov"), (12, "Dec"),
     ]
 
-    # Distinct baseline monthly units per hub & product
     base_units = {
         ("Cupertino", "iPhone"): 152, ("Cupertino", "MacBook"): 72, ("Cupertino", "iPad"): 88,
         ("London", "iPhone"): 114, ("London", "MacBook"): 58, ("London", "iPad"): 66,
@@ -120,7 +114,6 @@ def init_db():
         ("Dubai", "iPhone"): 108, ("Dubai", "MacBook"): 54, ("Dubai", "iPad"): 61,
     }
 
-    # Hub-specific 12-month seasonality curves so regional trends differ realistically
     hub_seasonality = {
         "Cupertino": [0.96, 1.00, 1.05, 1.04, 1.10, 1.16, 1.12, 1.15, 1.36, 1.40, 1.48, 1.56],
         "London":    [0.92, 0.95, 1.02, 1.08, 1.11, 1.09, 1.04, 1.07, 1.22, 1.28, 1.44, 1.52],
@@ -128,12 +121,11 @@ def init_db():
         "Dubai":     [1.18, 1.15, 1.10, 1.02, 0.94, 0.88, 0.86, 0.92, 1.08, 1.24, 1.38, 1.46],
     }
 
-    # Regional price & promotional discount multipliers so profit margins differ across hubs
     hub_price_factor = {
-        "Cupertino": 1.00,  # US MSRP baseline
-        "London":    1.05,  # UK regional pricing premium
-        "Tokyo":     0.97,  # Back-to-school / carrier bundle discount
-        "Dubai":     1.04,  # Flagship retail margin
+        "Cupertino": 1.00,  
+        "London":    1.05,  
+        "Tokyo":     0.97,  
+        "Dubai":     1.04, 
     }
     product_promo_offset = {
         "iPhone":  0.01,
@@ -147,7 +139,6 @@ def init_db():
             b_id = branch_map[b_name]
             p_id, base_price, unit_cost = product_map[p_name]
 
-            # Apply hub seasonality + subtle product-specific wave
             season = hub_seasonality[b_name][m_num - 1]
             product_wave = 1.0 + (0.04 if (p_name == "MacBook" and m_num in (8, 9)) else 0.0)
             units = int(round(base_u * season * product_wave))
@@ -170,8 +161,6 @@ def init_db():
     conn.commit()
     conn.close()
 
-
-# Build database on module load so both `python app.py` and `flask run` work immediately
 init_db()
 
 

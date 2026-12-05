@@ -1,4 +1,3 @@
-// Persistent chart state references for smooth in-place data updates
 let barChartState = null;
 let lineChartState = null;
 let donutChartState = null;
@@ -7,18 +6,17 @@ let empChartState = null;
 let marginChartState = null;
 let halfYearChartState = null;
 
-// Deterministic color mapping tied strictly to product and hub names
 const PRODUCT_COLORS = {
-    iPhone: 0x0071e3,  // Apple Blue
-    MacBook: 0x34c759, // Apple Green
-    iPad: 0xff9500     // Apple Orange
+    iPhone: 0x0071e3,  
+    MacBook: 0x34c759,
+    iPad: 0xff9500     
 };
 
 const HUB_COLORS = {
-    Cupertino: 0x0071e3, // Apple Blue
-    London: 0x34c759,    // Apple Green
-    Tokyo: 0xff9500,     // Apple Orange
-    Dubai: 0xaf52de      // Apple Purple
+    Cupertino: 0x0071e3, 
+    London: 0x34c759,   
+    Tokyo: 0xff9500,     
+    Dubai: 0xaf52de      
 };
 
 const FALLBACK_PALETTE = [0x0071e3, 0x34c759, 0xff9500, 0xaf52de, 0xff2d55, 0x5ac8fa];
@@ -29,18 +27,15 @@ function getProductColor(productName, index = 0) {
     return PRODUCT_COLORS[productName] ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length];
 }
 
-/** Resolve consistent hex color for a given regional hub */
 function getHubColor(hubName, index = 0) {
     return HUB_COLORS[hubName] ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length];
 }
 
-/** Read currently checked radio button value for a radio group */
 function getRadioValue(name) {
     const checked = document.querySelector(`input[name="${name}"]:checked`);
     return checked ? checked.value : "ALL";
 }
 
-/** Show or hide API error and empty-dataset banners */
 function setStatusBanners({ errorMessage = null, isEmpty = false }) {
     const errorBanner = document.getElementById("errorBanner");
     const emptyBanner = document.getElementById("emptyBanner");
@@ -54,7 +49,6 @@ function setStatusBanners({ errorMessage = null, isEmpty = false }) {
     }
 }
 
-/** Show or hide subtle loading indicator during API fetches */
 function setLoadingState(isLoading) {
     const pill = document.getElementById("loadingPill");
     if (pill) pill.hidden = !isLoading;
@@ -64,7 +58,6 @@ function setLoadingState(isLoading) {
     });
 }
 
-/** Smooth easeOutQuart numeric tweening for executive KPI cards */
 function animateValue(elementId, key, endValue, formatter, duration = 420) {
     const el = document.getElementById(elementId);
     if (!el) return;
@@ -91,7 +84,6 @@ function animateValue(elementId, key, endValue, formatter, duration = 420) {
     requestAnimationFrame(step);
 }
 
-/** Update top 4 KPI cards from filtered records */
 function updateKPIs(data) {
     const totalRevenue = data.reduce((sum, item) => sum + item.revenue, 0);
     const totalProfit = data.reduce((sum, item) => sum + item.net_profit, 0);
@@ -104,7 +96,6 @@ function updateKPIs(data) {
     animateValue("kpiUnits", "units", totalUnits, v => `${Math.round(v).toLocaleString()}`);
 }
 
-/** Attach clean X and Y axis titles to an XYChart */
 function addAxisTitles(root, xAxis, yAxis, xTitleText, yTitleText) {
     const xLabel = am5.Label.new(root, {
         text: xTitleText,
@@ -132,7 +123,6 @@ function addAxisTitles(root, xAxis, yAxis, xTitleText, yTitleText) {
     return { xLabel, yLabel };
 }
 
-/** Configure compact currency abbreviation ($1.2M, $450K) on a root's number formatter */
 function applyCurrencyAbbreviation(root) {
     root.numberFormatter.set("numberFormat", "#.0a");
     root.numberFormatter.set("bigNumberPrefixes", [
@@ -142,9 +132,6 @@ function applyCurrencyAbbreviation(root) {
     ]);
 }
 
-/** ======================================================================== */
-/** CHART 1: Sorted Grouped Column Chart (Abbreviated USD Axis)              */
-/** ======================================================================== */
 function initBarChart() {
     const root = am5.Root.new("barChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -272,9 +259,6 @@ function toggleBarSeries() {
     showProf ? barChartState.profSeries.show() : barChartState.profSeries.hide();
 }
 
-/** ======================================================================== */
-/** CHART 2: Multi-Line Net Profit Trajectory (One Line per Hub)             */
-/** ======================================================================== */
 function initLineChart() {
     const root = am5.Root.new("lineChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -358,7 +342,6 @@ function updateLineChart(data) {
         }
     });
 
-    // Pivot monthly records into { month_num, month_name, Cupertino, London, Tokyo, Dubai }
     const byMonth = {};
     data.forEach(item => {
         if (!byMonth[item.month_num]) {
@@ -385,9 +368,6 @@ function updateLineChart(data) {
     });
 }
 
-/** ======================================================================== */
-/** CHART 3: Always-Visible Product Share Donut Chart (Consistent Colors)    */
-/** ======================================================================== */
 function initDonutChart() {
     const root = am5.Root.new("donutChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -454,9 +434,6 @@ function updateDonutChart(allProductData) {
     if (isFirstLoad) donutChartState.series.appear(500, 80);
 }
 
-/** ======================================================================== */
-/** CHART 4: Stacked Column Chart (Consistent Product Colors)                */
-/** ======================================================================== */
 function initStackedChart() {
     const root = am5.Root.new("stackedChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -551,9 +528,6 @@ function toggleUnitMixCard() {
     if (card) card.style.display = checked ? "block" : "none";
 }
 
-/** ======================================================================== */
-/** CHART 5: Revenue per Employee by Hub (Total Hub Revenue / Staff Count)   */
-/** ======================================================================== */
 function initEmployeeChart() {
     const root = am5.Root.new("empChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -624,9 +598,6 @@ function updateEmployeeChart(allProductHubData) {
     if (isFirstLoad) empChartState.series.appear(500);
 }
 
-/** ======================================================================== */
-/** CHART 6: Profit Margin by Product (Uses unit_price & unit_cost)          */
-/** ======================================================================== */
 function initMarginChart() {
     const root = am5.Root.new("marginChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -729,9 +700,6 @@ function updateMarginChart(data) {
     }
 }
 
-/** ======================================================================== */
-/** CHART 7: H1 vs. H2 Semi-Annual Comparison (Clustered Column Chart)       */
-/** ======================================================================== */
 function initHalfYearChart() {
     const root = am5.Root.new("halfYearChartDiv");
     root.setThemes([am5themes_Animated.new(root)]);
@@ -833,7 +801,6 @@ function toggleExtendedSection() {
     if (section) section.style.display = checked ? "grid" : "none";
 }
 
-/** Slide the active pill indicator inside each segmented radio group */
 function updateSegmentedGliders() {
     document.querySelectorAll(".segmented-control").forEach(group => {
         let glider = group.querySelector(".seg-glider");
@@ -852,7 +819,6 @@ function updateSegmentedGliders() {
     });
 }
 
-/** Trigger browser download of filtered CSV slice */
 function exportFilteredCSV() {
     const branch = encodeURIComponent(getRadioValue("branch"));
     const product = encodeURIComponent(getRadioValue("product"));
@@ -860,7 +826,6 @@ function exportFilteredCSV() {
     window.location.href = `/api/export-csv?branch=${branch}&product=${product}&period=${period}`;
 }
 
-/** Fetch filtered data and refresh all KPIs and charts with graceful error/empty handling */
 function loadDashboard() {
     updateSegmentedGliders();
     setStatusBanners({});
@@ -906,7 +871,6 @@ function loadDashboard() {
         });
 }
 
-/** Switch top navigation views (Dashboard, Database Tables, Source Code) */
 function switchView(viewId, btn) {
     document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
     document.querySelectorAll(".nav-tab").forEach(tab => tab.classList.remove("active"));
@@ -920,7 +884,6 @@ function switchView(viewId, btn) {
     if (viewId === "dashboardView") updateSegmentedGliders();
 }
 
-/** Render HTML tables for normalized SQLite schema inspection */
 function renderHtmlTable(rows, columns) {
     if (!rows || rows.length === 0) return "<p>No records found.</p>";
     const headers = columns.map(c => `<th>${c}</th>`).join("");
@@ -957,7 +920,6 @@ function loadDatabaseTables() {
         });
 }
 
-/** Load and display commented source files inside the dashboard */
 function loadSourceCode() {
     const container = document.getElementById("sourceFilesContainer");
     if (container.dataset.loaded === "true") return;
